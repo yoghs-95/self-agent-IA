@@ -1,0 +1,558 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="DSA">
+<meta name="theme-color" content="#08080c">
+<title>Digital Self Agent</title>
+<!-- PWA Icons (inline SVG converted, works without external files) -->
+<link rel="apple-touch-icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'><rect width='180' height='180' rx='40' fill='%2308080c'/><text x='90' y='115' text-anchor='middle' font-size='80' fill='%23c8952a'>◈</text></svg>">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,600;0,700;1,300&family=Syne:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
+html,body{height:100%;overflow:hidden;}
+body{background:#08080c;color:#ece8e0;font-family:'Syne',sans-serif;}
+::-webkit-scrollbar{width:3px;}::-webkit-scrollbar-track{background:transparent;}::-webkit-scrollbar-thumb{background:rgba(200,149,42,.3);border-radius:2px;}
+input,textarea,button{font-family:inherit;}
+input::placeholder,textarea::placeholder{color:rgba(236,232,224,.2);}
+input:focus,textarea:focus{outline:none;}
+button{cursor:pointer;border:none;background:none;}textarea{resize:none;}
+@keyframes pA{0%,100%{transform:scale(1);opacity:.5}50%{transform:scale(1.07);opacity:.2}}
+@keyframes pB{0%,100%{transform:scale(1);opacity:.28}50%{transform:scale(1.14);opacity:.09}}
+@keyframes pC{0%,100%{transform:scale(1);opacity:.16}50%{transform:scale(1.22);opacity:.04}}
+@keyframes fadeUp{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:0}}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes breathe{0%,100%{opacity:.5;transform:scale(1)}50%{opacity:.85;transform:scale(1.03)}}
+.fu{animation:fadeUp .4s ease forwards;}
+.fi{animation:fadeIn .35s ease forwards;}
+#root{height:100%;display:flex;flex-direction:column;}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script>
+'use strict';
+
+// ── DESIGN TOKENS ──
+const C={bg:'#08080c',surf:'#101016',surfHi:'#16161f',surfHi2:'#1c1c28',bdr:'rgba(255,255,255,.06)',bdrHi:'rgba(255,255,255,.12)',gold:'#c8952a',goldL:'#e8b84b',goldD:'rgba(200,149,42,.13)',goldG:'rgba(200,149,42,.22)',blue:'#3a6ed4',blueD:'rgba(58,110,212,.12)',green:'#38a86a',greenD:'rgba(56,168,106,.12)',rose:'#d4506a',roseD:'rgba(212,80,106,.12)',vio:'#8a5cf6',vioD:'rgba(138,92,246,.12)',text:'#ece8e0',textM:'rgba(236,232,224,.54)',textD:'rgba(236,232,224,.27)'};
+const F={serif:"'Cormorant Garamond',Georgia,serif",ui:"'Syne',sans-serif",mono:"'JetBrains Mono',monospace"};
+
+// ── TRANSLATIONS ──
+const T={
+  fr:{appName:'Digital Self',appSub:'Agent',nav:['Tableau','Agent','Double','Mémoire','Intégrations'],navIcons:['⬡','◈','⟳','◎','⊕'],
+    dash:{greeting:'Bonjour, Yoann.',insightTitle:'Insight du jour',insight:'Votre agenda est chargé aujourd\'hui. Basé sur vos habitudes et la présence de Gabriel, réservez 20 min ce soir pour Léo — les connexions régulières comptent.',insightData:['Agenda','Profil familial','Habitudes'],agenda:'Agenda',events:[{time:'09h30',title:'Point équipe U-M-E-N',type:'pro'},{time:'11h00',title:'Appel prospect entreprise',type:'pro'},{time:'14h30',title:'Formation prévoyance',type:'pro'},{time:'18h00',title:'Session espagnol',type:'perso'}],metrics:['Énergie','Focus','Famille','Progression'],vals:[72,85,61,78],cols:['#c8952a','#3a6ed4','#d4506a','#38a86a']},
+    chat:{welcome:'Bonjour Yoann. Je suis votre agent personnel — je connais votre profil, vos valeurs et vos objectifs. Comment puis-je vous aider maintenant ?',ph:'Parlez à votre agent...',send:'Envoyer',thinking:'Analyse en cours...',dataLabel:'Données :',suggestions:['Aide-moi à prioriser ma semaine','Comment progresser en espagnol ?','J\'hésite entre deux décisions pro']},
+    dbl:{title:'Double Numérique',sub:'L\'IA simule vos décisions à partir de votre profil comportemental réel.',ph:'Décrivez une situation…\n\nEx: "On m\'offre un poste de directeur dans une startup, est-ce que j\'accepte ?"',btn:'Simuler ma décision',thinking:'Simulation en cours...',resTitle:'Ce que vous feriez probablement',badge:'MODE SIMULATION · Profil comportemental actif'},
+    mem:{title:'Ma Mémoire',sub:'Ce que votre agent sait de vous. Vous contrôlez tout.',tabs:['Profil','Habitudes','Valeurs','Objectifs'],privacyNote:'Stockage local · Chiffré · Modifiable'},
+    int:{title:'Intégrations',sub:'Chaque connexion est opt-in, expliquée, révocable.',connect:'Connecter',connected:'Connecté',off:'Déconnecter',dataLabel:'Données accédées :',privacy:'Aucune donnée partagée sans accord explicite — Architecture RGPD'}
+  },
+  en:{appName:'Digital Self',appSub:'Agent',nav:['Dashboard','Agent','Double','Memory','Integrations'],navIcons:['⬡','◈','⟳','◎','⊕'],
+    dash:{greeting:'Good day, Yoann.',insightTitle:'Daily Insight',insight:'Your schedule is busy today. Based on your habits and Gabriel\'s presence, reserve 20 minutes tonight for Léo — regular connection matters.',insightData:['Calendar','Family profile','Habits'],agenda:'Agenda',events:[{time:'9:30am',title:'U-M-E-N team check-in',type:'pro'},{time:'11:00am',title:'Prospect company call',type:'pro'},{time:'2:30pm',title:'Welfare training',type:'pro'},{time:'6:00pm',title:'Spanish session',type:'perso'}],metrics:['Energy','Focus','Family','Progress'],vals:[72,85,61,78],cols:['#c8952a','#3a6ed4','#d4506a','#38a86a']},
+    chat:{welcome:'Hello Yoann. I\'m your personal agent — I know your profile, your values, and your goals. How can I help you right now?',ph:'Talk to your agent...',send:'Send',thinking:'Analyzing...',dataLabel:'Data:',suggestions:['Help me prioritize my week','How to progress faster in Spanish?','I\'m torn between two decisions']},
+    dbl:{title:'Digital Double',sub:'AI simulates your decisions based on your real behavioral profile.',ph:'Describe a situation…\n\nEx: "I\'m offered a director role at a startup, would I accept?"',btn:'Simulate my decision',thinking:'Simulating...',resTitle:'What you would probably do',badge:'SIMULATION MODE · Behavioral profile active'},
+    mem:{title:'My Memory',sub:'What your agent knows about you. You control everything.',tabs:['Profile','Habits','Values','Goals'],privacyNote:'Local storage · Encrypted · Editable'},
+    int:{title:'Integrations',sub:'Each connection is opt-in, explained, revocable.',connect:'Connect',connected:'Connected',off:'Disconnect',dataLabel:'Data accessed:',privacy:'No data shared without explicit consent — GDPR architecture'}
+  },
+  es:{appName:'Digital Self',appSub:'Agent',nav:['Panel','Agente','Doble','Memoria','Integraciones'],navIcons:['⬡','◈','⟳','◎','⊕'],
+    dash:{greeting:'Buenos días, Yoann.',insightTitle:'Insight del día',insight:'Tu agenda está cargada hoy. Basado en tus hábitos y la presencia de Gabriel, reserva 20 minutos esta noche para Léo.',insightData:['Agenda','Perfil familiar','Hábitos'],agenda:'Agenda',events:[{time:'09:30',title:'Reunión equipo U-M-E-N',type:'pro'},{time:'11:00',title:'Llamada prospecto empresa',type:'pro'},{time:'14:30',title:'Formación previsión',type:'pro'},{time:'18:00',title:'Sesión español',type:'perso'}],metrics:['Energía','Enfoque','Familia','Progreso'],vals:[72,85,61,78],cols:['#c8952a','#3a6ed4','#d4506a','#38a86a']},
+    chat:{welcome:'Hola Yoann. Soy tu agente personal — conozco tu perfil, tus valores y tus objetivos. ¿En qué puedo ayudarte?',ph:'Habla con tu agente...',send:'Enviar',thinking:'Analizando...',dataLabel:'Datos:',suggestions:['Ayúdame a priorizar mi semana','¿Cómo progresar más rápido en español?','Dudo entre dos decisiones profesionales']},
+    dbl:{title:'Doble Digital',sub:'La IA simula tus decisiones basadas en tu perfil conductual real.',ph:'Describe una situación…\n\nEj: "Me ofrecen un puesto de director en una startup, ¿lo acepto?"',btn:'Simular mi decisión',thinking:'Simulando...',resTitle:'Lo que probablemente harías',badge:'MODO SIMULACIÓN · Perfil conductual activo'},
+    mem:{title:'Mi Memoria',sub:'Lo que tu agente sabe sobre ti. Tú controlas todo.',tabs:['Perfil','Hábitos','Valores','Objetivos'],privacyNote:'Almacenamiento local · Cifrado · Editable'},
+    int:{title:'Integraciones',sub:'Cada conexión es opt-in, explicada y revocable.',connect:'Conectar',connected:'Conectado',off:'Desconectar',dataLabel:'Datos accedidos:',privacy:'Ningún dato compartido sin consentimiento explícito — Arquitectura RGPD'}
+  }
+};
+
+// ── MEMORY DATA ──
+const MEM={
+  fr:{
+    profil:[{icon:'👤',k:'Identité',v:'Yoann Neyret · 40 ans · Sannois, Île-de-France'},{icon:'💼',k:'Profession',v:'Manager cadre — Mutuelle Humaine (U-M-E-N) · Santé & Prévoyance collective'},{icon:'👨‍👩‍👦‍👦',k:'Famille',v:'Fabienne · Léo 15 ans · Gabriel (bébé)'},{icon:'🌍',k:'Langue apprise',v:'Espagnol — apprentissage actif quotidien'},{icon:'🏠',k:'Parcours',v:'11 ans courtier indépendant à Narbonne'}],
+    habitudes:[{icon:'⏰',k:'Rythme pro',v:'Réunions fréquentes, terrain, développement commercial collectif'},{icon:'📚',k:'Apprentissage',v:'Espagnol quotidien · Veille secteur mutualiste'},{icon:'🧠',k:'Style décisionnel',v:'Analytique, réfléchi — tranche quand ses valeurs sont claires'},{icon:'🏠',k:'Ancrage',v:'Équilibre vie pro/perso prioritaire depuis l\'arrivée de Gabriel'}],
+    valeurs:[{icon:'🔍',k:'Vérité',v:'Recherche constante de la vérité dans ses jugements et décisions'},{icon:'🌱',k:'Perfectibilité',v:'Croit profondément en l\'amélioration continue de l\'être humain'},{icon:'🤝',k:'Collectif',v:'Dépassement de l\'ego au profit du bien commun'},{icon:'⚖️',k:'Indépendance',v:'Ex-indépendant — forte autonomie de pensée et de responsabilité'}],
+    objectifs:[{icon:'📈',k:'Professionnel',v:'Développer la collecte collective à Mutuelle Humaine'},{icon:'🇪🇸',k:'Espagnol',v:'Niveau courant en 18 mois — objectif structurant'},{icon:'👶',k:'Familial',v:'Équilibre avec Gabriel · Accompagner Léo au lycée'},{icon:'💡',k:'Personnel',v:'Approfondir la réflexion sur perfectibilité et collectif'}]
+  },
+  en:{
+    profil:[{icon:'👤',k:'Identity',v:'Yoann Neyret · 40 years · Sannois, Île-de-France'},{icon:'💼',k:'Profession',v:'Senior Manager — Mutuelle Humaine (U-M-E-N) · Group Health & Welfare'},{icon:'👨‍👩‍👦‍👦',k:'Family',v:'Fabienne · Léo 15 y/o · Gabriel (baby)'},{icon:'🌍',k:'Learning',v:'Spanish — active daily learning'},{icon:'🏠',k:'Background',v:'11 years as independent broker in Narbonne'}],
+    habitudes:[{icon:'⏰',k:'Work rhythm',v:'Frequent meetings, field work, collective commercial development'},{icon:'📚',k:'Learning',v:'Daily Spanish · Mutual insurance sector watch'},{icon:'🧠',k:'Decision style',v:'Analytical, reflective — decisive when values are clear'},{icon:'🏠',k:'Anchoring',v:'Work/life balance is a priority since Gabriel\'s arrival'}],
+    valeurs:[{icon:'🔍',k:'Truth',v:'Constant search for truth in judgments and decisions'},{icon:'🌱',k:'Perfectibility',v:'Deep belief in continuous human improvement'},{icon:'🤝',k:'Collective',v:'Transcending ego for the common good'},{icon:'⚖️',k:'Independence',v:'Ex-independent — strong autonomy of thought and responsibility'}],
+    objectifs:[{icon:'📈',k:'Professional',v:'Grow collective sales at Mutuelle Humaine'},{icon:'🇪🇸',k:'Spanish',v:'Conversational level in 18 months — core goal'},{icon:'👶',k:'Family',v:'Balance with Gabriel · Support Léo through high school'},{icon:'💡',k:'Personal',v:'Deepen thinking on perfectibility and collective action'}]
+  },
+  es:{
+    profil:[{icon:'👤',k:'Identidad',v:'Yoann Neyret · 40 años · Sannois, Île-de-France'},{icon:'💼',k:'Profesión',v:'Manager cadre — Mutuelle Humaine (U-M-E-N) · Salud & Previsión colectiva'},{icon:'👨‍👩‍👦‍👦',k:'Familia',v:'Fabienne · Léo 15 años · Gabriel (bebé)'},{icon:'🌍',k:'Idioma',v:'Español — aprendizaje activo diario'},{icon:'🏠',k:'Trayectoria',v:'11 años corredor independiente en Narbona'}],
+    habitudes:[{icon:'⏰',k:'Ritmo profesional',v:'Reuniones frecuentes, trabajo de campo, desarrollo comercial colectivo'},{icon:'📚',k:'Aprendizaje',v:'Español diario · Seguimiento sector mutualista'},{icon:'🧠',k:'Estilo decisional',v:'Analítico, reflexivo — decidido cuando sus valores son claros'},{icon:'🏠',k:'Anclaje',v:'Equilibrio vida-trabajo prioritario desde la llegada de Gabriel'}],
+    valeurs:[{icon:'🔍',k:'Verdad',v:'Búsqueda constante de la verdad en juicios y decisiones'},{icon:'🌱',k:'Perfectibilidad',v:'Creencia profunda en la mejora continua del ser humano'},{icon:'🤝',k:'Colectivo',v:'Trascender el ego por el bien común'},{icon:'⚖️',k:'Independencia',v:'Ex-independiente — fuerte autonomía de pensamiento y responsabilidad'}],
+    objectifs:[{icon:'📈',k:'Profesional',v:'Desarrollar la captación colectiva en Mutuelle Humaine'},{icon:'🇪🇸',k:'Español',v:'Nivel conversacional en 18 meses — objetivo estructurante'},{icon:'👶',k:'Familiar',v:'Equilibrio con Gabriel · Acompañar a Léo en el bachillerato'},{icon:'💡',k:'Personal',v:'Profundizar en perfectibilidad y acción colectiva'}]
+  }
+};
+
+const INT_DATA={
+  fr:[{id:'cal',icon:'📅',name:'Calendrier',provider:'Apple Calendar · Google Calendar',data:'Événements, créneaux libres, fréquence réunions',color:'#3a6ed4'},{id:'mail',icon:'✉️',name:'Email',provider:'Gmail · Outlook',data:'Sujets urgents, expéditeurs fréquents — jamais le contenu',color:'#d4506a'},{id:'health',icon:'❤️',name:'Santé',provider:'Apple HealthKit',data:'Sommeil, activité, fréquence cardiaque (agrégé)',color:'#d4506a'},{id:'notes',icon:'📝',name:'Notes',provider:'Notion · Apple Notes',data:'Titres et résumés uniquement',color:'#c8952a'},{id:'finance',icon:'💳',name:'Finances',provider:'Plaid · Banque en ligne',data:'Catégories de dépenses, tendances mensuelles',color:'#38a86a'},{id:'tasks',icon:'✅',name:'Tâches',provider:'Rappels Apple · Todoist',data:'Tâches actives, priorités, échéances',color:'#8a5cf6'}],
+  en:[{id:'cal',icon:'📅',name:'Calendar',provider:'Apple Calendar · Google Calendar',data:'Events, free slots, meeting frequency',color:'#3a6ed4'},{id:'mail',icon:'✉️',name:'Email',provider:'Gmail · Outlook',data:'Urgent subjects, frequent senders — never content',color:'#d4506a'},{id:'health',icon:'❤️',name:'Health',provider:'Apple HealthKit',data:'Sleep, activity, heart rate (aggregated)',color:'#d4506a'},{id:'notes',icon:'📝',name:'Notes',provider:'Notion · Apple Notes',data:'Titles and summaries only',color:'#c8952a'},{id:'finance',icon:'💳',name:'Finance',provider:'Plaid · Online Banking',data:'Spending categories, monthly trends',color:'#38a86a'},{id:'tasks',icon:'✅',name:'Tasks',provider:'Apple Reminders · Todoist',data:'Active tasks, priorities, deadlines',color:'#8a5cf6'}],
+  es:[{id:'cal',icon:'📅',name:'Calendario',provider:'Apple Calendar · Google Calendar',data:'Eventos, franjas libres, frecuencia reuniones',color:'#3a6ed4'},{id:'mail',icon:'✉️',name:'Email',provider:'Gmail · Outlook',data:'Asuntos urgentes, remitentes frecuentes — nunca el contenido',color:'#d4506a'},{id:'health',icon:'❤️',name:'Salud',provider:'Apple HealthKit',data:'Sueño, actividad, frecuencia cardíaca (agregado)',color:'#d4506a'},{id:'notes',icon:'📝',name:'Notas',provider:'Notion · Apple Notes',data:'Títulos y resúmenes únicamente',color:'#c8952a'},{id:'finance',icon:'💳',name:'Finanzas',provider:'Plaid · Banca online',data:'Categorías de gasto, tendencias mensuales',color:'#38a86a'},{id:'tasks',icon:'✅',name:'Tareas',provider:'Recordatorios Apple · Todoist',data:'Tareas activas, prioridades, plazos',color:'#8a5cf6'}]
+};
+
+// ── STATE ──
+let state={
+  setup:true, apiKey:'',
+  screen:'dashboard',lang:'fr',showLang:false,
+  msgs:[],chatInput:'',chatLoading:false,chatHist:[],
+  dblInput:'',dblResult:null,dblLoading:false,
+  memTab:0,
+  integrations:{cal:false,mail:false,health:false,notes:false,finance:false,tasks:true},
+  intConfirm:null,
+  time:new Date()
+};
+
+function setState(patch){state={...state,...patch};render();}
+setInterval(()=>{state.time=new Date();if(!state.setup&&state.screen==='dashboard')render();},1000);
+
+// ── SYSTEM PROMPTS ──
+function chatSys(lang){
+  const p={
+    fr:`Tu es le Digital Self Agent (DSA) de Yoann Neyret — son agent IA personnel, sa version numérique intelligente.
+
+PROFIL COMPLET DE YOANN :
+• 40 ans (bientôt 41), manager cadre chez Mutuelle Humaine (U-M-E-N) — mutuelle collective santé & prévoyance entreprises en IDF
+• Vit à Sannois (95) avec sa compagne Fabienne · Deux fils : Léo (15 ans, lycéen) et Gabriel (bébé)
+• Ex-courtier indépendant 11 ans à Narbonne — prudent sur le risque, connaît la gestion commerciale et l'autonomie
+• Apprend l'espagnol activement — objectif niveau courant en 18 mois
+• Philosophie : perfectibilité humaine, vérité, dépassement de l'ego pour le collectif — sans appartenance religieuse
+• Style : analytique, direct, orienté terrain, attaché à sa famille et à ses valeurs
+
+RÔLE : tu es son meilleur conseiller personnel — jamais générique. Chaque réponse utilise son contexte réel. Termine avec "\n\n📊 Données utilisées : [liste concise]". Sois direct, concret, bienveillant. 3-6 phrases + 1 action actionnable.`,
+    en:`You are the Digital Self Agent (DSA) of Yoann Neyret — his personal AI agent, his intelligent digital self.
+
+PROFILE:
+• 40 years old, senior manager at Mutuelle Humaine (U-M-E-N) — group health & welfare insurance, IDF
+• Lives in Sannois with Fabienne · Sons: Léo (15, high school) and Gabriel (baby)
+• Former independent broker 11 years in Narbonne — risk-aware, autonomous mindset
+• Actively learning Spanish — goal: conversational in 18 months
+• Values: human perfectibility, truth, transcending ego for the collective — no religion
+• Style: analytical, direct, field-oriented, deeply family-focused
+
+ROLE: ultra-personalized advisor, never generic. Use his real context in every reply. End with "\n\n📊 Data used: [concise list]". Be direct, concrete, caring. 3-6 sentences + 1 actionable step.`,
+    es:`Eres el Digital Self Agent (DSA) de Yoann Neyret — su agente IA personal, su versión digital inteligente.
+
+PERFIL:
+• 40 años, manager cadre en Mutuelle Humaine (U-M-E-N) — mutua colectiva salud y previsión, IDF
+• Vive en Sannois con Fabienne · Hijos: Léo (15 años) y Gabriel (bebé)
+• Ex-corredor independiente 11 años en Narbona — prudente ante el riesgo, autónomo
+• Aprende español activamente — objetivo: nivel conversacional en 18 meses
+• Valores: perfectibilidad humana, verdad, trascender el ego por el colectivo — sin religión
+• Estilo: analítico, directo, orientado al campo, muy apegado a su familia
+
+ROL: asesor ultra-personalizado, nunca genérico. Usa su contexto real en cada respuesta. Termina con "\n\n📊 Datos utilizados: [lista concisa]". Sé directo, concreto, amable. 3-6 frases + 1 acción realizable.`
+  };
+  return p[lang]||p.fr;
+}
+
+function dblSys(lang){
+  const p={
+    fr:`Tu simules précisément les décisions de Yoann Neyret.
+
+PROFIL DÉCISIONNEL :
+• Valeurs prioritaires : vérité > collectif > famille > indépendance
+• Prudent financièrement (11 ans indépendant = conscience aiguë du risque)
+• Filtre familial fort : toute décision filtrée par l'impact sur Fabienne, Léo, Gabriel
+• Analytique mais décisif quand ses valeurs sont claires
+• Professionnel de la protection sociale — valorise la sécurité, mais n'a pas peur du changement si ses valeurs le poussent
+
+FORMAT OBLIGATOIRE :
+🧠 **Réaction instinctive** : [émotion immédiate, 1-2 phrases]
+💭 **Raisonnement** : [comment ses valeurs analysent la situation, 3-4 phrases]
+✅ **Décision probable** : [réponse claire avec niveau de confiance en %]
+⚡ **Ce qui changerait sa décision** : [2-3 conditions]
+📊 **Profil mobilisé** : [données du profil utilisées]`,
+    en:`You accurately simulate Yoann Neyret's decisions.
+
+DECISION PROFILE:
+• Priority values: truth > collective > family > independence
+• Financially cautious (11 years independent = acute risk awareness)
+• Strong family filter: every decision filtered through impact on Fabienne, Léo, Gabriel
+• Analytical but decisive when values are clear
+• Social protection professional — values security, but not afraid of change when values push him
+
+MANDATORY FORMAT:
+🧠 **Instinctive reaction**: [immediate emotion, 1-2 sentences]
+💭 **Reasoning**: [how his values analyze the situation, 3-4 sentences]
+✅ **Probable decision**: [clear answer with confidence level %]
+⚡ **What would change his decision**: [2-3 conditions]
+📊 **Profile mobilized**: [profile data used]`,
+    es:`Simulas con precisión las decisiones de Yoann Neyret.
+
+PERFIL DECISIONAL:
+• Valores prioritarios: verdad > colectivo > familia > independencia
+• Prudente financieramente (11 años independiente = conciencia aguda del riesgo)
+• Fuerte filtro familiar: toda decisión filtrada por el impacto en Fabienne, Léo, Gabriel
+• Analítico pero decidido cuando sus valores son claros
+• Profesional de la protección social — valora la seguridad pero no teme el cambio
+
+FORMATO OBLIGATORIO:
+🧠 **Reacción instintiva**: [emoción inmediata, 1-2 frases]
+💭 **Razonamiento**: [cómo sus valores analizan la situación, 3-4 frases]
+✅ **Decisión probable**: [respuesta clara con nivel de confianza en %]
+⚡ **Lo que cambiaría su decisión**: [2-3 condiciones]
+📊 **Perfil movilizado**: [datos del perfil utilizados]`
+  };
+  return p[lang]||p.fr;
+}
+
+// ── API ──
+async function callAPI(messages,system){
+  if(!state.apiKey)throw new Error('No API key');
+  const r=await fetch('https://api.anthropic.com/v1/messages',{
+    method:'POST',
+    headers:{'Content-Type':'application/json','x-api-key':state.apiKey,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
+    body:JSON.stringify({model:'claude-sonnet-4-20250514',max_tokens:900,system,messages})
+  });
+  const d=await r.json();
+  if(d.error)throw new Error(d.error.message);
+  return d.content?.[0]?.text||'Erreur.';
+}
+
+// ── DOM HELPERS ──
+function e(tag,attrs,...children){
+  const el=document.createElement(tag);
+  if(attrs){Object.entries(attrs).forEach(([k,v])=>{
+    if(k==='style'&&typeof v==='object')Object.assign(el.style,v);
+    else if(k.startsWith('on')&&typeof v==='function')el.addEventListener(k.slice(2).toLowerCase(),v);
+    else if(k==='html')el.innerHTML=v;
+    else if(k==='class')el.className=v;
+    else el.setAttribute(k,v);
+  });}
+  children.flat(Infinity).forEach(c=>{if(c!=null&&c!==false)el.appendChild(typeof c==='string'?document.createTextNode(c):c);});
+  return el;
+}
+function md(t){return(t||'').replace(/\*\*(.*?)\*\*/g,'<strong style="color:#ece8e0">$1</strong>').replace(/\n/g,'<br>');}
+function Spinner(){return e('div',{style:{width:16,height:16,borderRadius:'50%',border:'2px solid rgba(200,149,42,.2)',borderTopColor:'#c8952a',animation:'spin .8s linear infinite'}});}
+
+// ── SETUP SCREEN ──
+function renderSetup(){
+  const wrap=e('div',{style:{height:'100%',display:'flex',flexDirection:'column',alignItems:'center',justifyContent:'center',padding:'2rem',textAlign:'center',background:C.bg}});
+
+  // Glow
+  const glow=e('div',{style:{position:'fixed',top:0,left:'50%',transform:'translateX(-50%)',width:300,height:300,borderRadius:'50%',background:C.goldG,filter:'blur(80px)',pointerEvents:'none',zIndex:0}});
+  wrap.appendChild(glow);
+
+  const inner=e('div',{style:{position:'relative',zIndex:1,maxWidth:360,width:'100%'}});
+
+  // Logo orb
+  const orbWrap=e('div',{style:{position:'relative',width:120,height:120,margin:'0 auto 2rem'}});
+  [[120,.15,'pC 4s ease-in-out infinite'],[92,.26,'pB 3.2s ease-in-out infinite'],[68,.42,'pA 2.5s ease-in-out infinite']].forEach(([s,op,anim])=>{
+    orbWrap.appendChild(e('div',{style:{position:'absolute',top:'50%',left:'50%',width:s,height:s,marginTop:-s/2,marginLeft:-s/2,borderRadius:'50%',border:`1px solid rgba(200,149,42,${op})`,animation:anim}}));
+  });
+  const core=e('div',{style:{position:'absolute',top:'50%',left:'50%',transform:'translate(-50%,-50%)',width:46,height:46,borderRadius:'50%',background:`radial-gradient(circle at 35% 35%, #e8b84b, #c8952a)`,boxShadow:`0 0 25px rgba(200,149,42,.4)`,display:'flex',alignItems:'center',justifyContent:'center',fontSize:20}});
+  core.textContent='◈';
+  orbWrap.appendChild(core);
+  inner.appendChild(orbWrap);
+
+  inner.appendChild(e('div',{style:{fontFamily:F.serif,fontSize:28,fontWeight:600,color:C.text,marginBottom:4}},'Digital Self Agent'));
+  inner.appendChild(e('div',{style:{fontFamily:F.mono,fontSize:10,color:C.textD,letterSpacing:'0.2em',marginBottom:'2rem'}},`VOTRE VERSION NUMÉRIQUE INTELLIGENTE`));
+
+  // API Key card
+  const card=e('div',{style:{background:C.surf,border:`1px solid ${C.bdr}`,borderRadius:8,padding:'1.5rem',textAlign:'left'}});
+  card.appendChild(e('div',{style:{fontFamily:F.mono,fontSize:9,color:C.gold,letterSpacing:'0.2em',textTransform:'uppercase',marginBottom:'0.8rem'}},'🔑 Clé API Anthropic'));
+  card.appendChild(e('div',{style:{fontFamily:F.ui,fontSize:12,color:C.textM,lineHeight:1.7,marginBottom:'1rem'}},'Pour activer votre agent, entrez votre clé API Anthropic. Elle n\'est stockée que localement sur cet appareil.'));
+
+  const inp=e('input',{type:'password',placeholder:'sk-ant-api03-...',style:{width:'100%',background:C.surfHi2,border:`1px solid ${C.bdr}`,borderRadius:4,padding:'12px 14px',color:C.text,fontFamily:F.mono,fontSize:12,marginBottom:'1rem'}});
+  inp.addEventListener('focus',()=>inp.style.borderColor=C.gold);
+  inp.addEventListener('blur',()=>inp.style.borderColor=C.bdr);
+  inp.addEventListener('input',ev=>state.apiKey=ev.target.value);
+
+  const btn=e('button',{style:{width:'100%',padding:'13px',background:C.gold,color:'#0a0a0e',border:'none',borderRadius:4,fontFamily:F.ui,fontWeight:700,fontSize:13,cursor:'pointer'},onClick:()=>{
+    if(!state.apiKey.trim()||!state.apiKey.startsWith('sk-ant')){
+      inp.style.borderColor=C.rose;inp.style.boxShadow=`0 0 0 1px ${C.rose}`;
+      inp.placeholder='Format invalide — sk-ant-api03-...';
+      return;
+    }
+    setState({setup:false,msgs:[{role:'assistant',content:T[state.lang].chat.welcome,welcome:true}]});
+  }},'Activer mon agent →');
+  card.append(inp,btn);
+
+  // Privacy note
+  const priv=e('div',{style:{marginTop:'1rem',fontFamily:F.mono,fontSize:9,color:C.textD,textAlign:'center',letterSpacing:'0.08em'}});
+  priv.innerHTML=`🔒 Clé stockée en mémoire locale uniquement · Non partagée · <a href="https://console.anthropic.com" target="_blank" style="color:${C.gold};text-decoration:none">Obtenir une clé →</a>`;
+  card.appendChild(priv);
+
+  inner.appendChild(card);
+  wrap.appendChild(inner);
+  return wrap;
+}
+
+// ── MAIN APP ──
+function renderApp(){
+  const t=T[state.lang];
+  const screens=['dashboard','chat','double','memoire','integrations'];
+  const screenCols=[C.gold,C.blue,'#8a5cf6',C.gold,C.green];
+  const wrap=e('div',{style:{height:'100%',display:'flex',flexDirection:'column',background:C.bg,position:'relative'}});
+
+  // Ambient glow
+  wrap.appendChild(e('div',{style:{position:'fixed',top:-60,left:'50%',transform:'translateX(-50%)',width:240,height:240,borderRadius:'50%',background:C.goldG,filter:'blur(60px)',pointerEvents:'none',zIndex:0,animation:'breathe 8s ease-in-out infinite'}}));
+
+  // ── TOPBAR ──
+  const topbar=e('div',{style:{position:'relative',zIndex:100,background:`${C.bg}f0`,backdropFilter:'blur(12px)',borderBottom:`1px solid ${C.bdr}`,padding:'0 1.2rem',height:54,display:'flex',alignItems:'center',justifyContent:'space-between',flexShrink:0,paddingTop:'env(safe-area-inset-top)'}});
+  const brand=e('div',{style:{display:'flex',alignItems:'baseline',gap:5}});
+  brand.appendChild(e('span',{style:{fontFamily:F.serif,fontSize:17,fontWeight:600,color:C.gold,letterSpacing:'0.04em'}},t.appName));
+  brand.appendChild(e('span',{style:{fontFamily:F.mono,fontSize:9,color:C.textD,letterSpacing:'0.2em'}},` ${t.appSub}`));
+
+  const langWrap=e('div',{style:{position:'relative'}});
+  const langBtn=e('button',{style:{background:C.surf,border:`1px solid ${C.bdr}`,color:C.textM,fontFamily:F.mono,fontSize:9,padding:'5px 10px',borderRadius:2,cursor:'pointer',letterSpacing:'0.12em'},onClick:()=>setState({showLang:!state.showLang})});
+  langBtn.textContent=state.lang.toUpperCase()+' ▾';
+  langWrap.appendChild(langBtn);
+  if(state.showLang){
+    const dd=e('div',{class:'fu',style:{position:'absolute',top:'calc(100% + 6px)',right:0,background:C.surfHi,border:`1px solid ${C.bdr}`,borderRadius:4,overflow:'hidden',zIndex:200,minWidth:110}});
+    [['fr','Français'],['en','English'],['es','Español']].forEach(([code,name])=>{
+      const on=state.lang===code;
+      const opt=e('button',{style:{width:'100%',padding:'8px 12px',background:on?C.goldD:'transparent',border:'none',color:on?C.gold:C.textM,fontFamily:F.mono,fontSize:9,cursor:'pointer',textAlign:'left',letterSpacing:'0.1em',display:'flex',gap:8},onClick:()=>{setState({lang:code,showLang:false,msgs:[{role:'assistant',content:T[code].chat.welcome,welcome:true}],chatHist:[],dblResult:null,memTab:0});}});
+      opt.appendChild(e('span',{style:{fontWeight:700}},code.toUpperCase()));
+      opt.appendChild(e('span',{style:{color:C.textD}},name));
+      dd.appendChild(opt);
+    });
+    langWrap.appendChild(dd);
+    wrap.appendChild(e('div',{style:{position:'fixed',inset:0,zIndex:99},onClick:()=>setState({showLang:false})}));
+  }
+  topbar.append(brand,langWrap);
+  wrap.appendChild(topbar);
+
+  // ── SCREEN TITLE ──
+  if(state.screen!=='dashboard'){
+    const titles={chat:`◈ ${t.nav[1]}`,double:`⟳ ${t.dbl.title}`,memoire:`◎ ${t.mem.title}`,integrations:`⊕ ${t.int.title}`};
+    wrap.appendChild(e('div',{style:{padding:'1.2rem 1.2rem 0.2rem',flexShrink:0,zIndex:1,position:'relative'}},
+      e('div',{style:{fontFamily:F.serif,fontSize:21,fontWeight:600,color:C.text}},titles[state.screen]||'')));
+  }
+
+  // ── CONTENT ──
+  const content=e('div',{class:'fi',style:{flex:1,overflowY:'auto',zIndex:1,position:'relative',display:'flex',flexDirection:'column',minHeight:0}});
+  switch(state.screen){
+    case'dashboard':content.appendChild(renderDash(t));break;
+    case'chat':content.appendChild(renderChat(t));break;
+    case'double':content.appendChild(renderDouble(t));break;
+    case'memoire':content.appendChild(renderMem(t));break;
+    case'integrations':content.appendChild(renderInt(t));break;
+  }
+  wrap.appendChild(content);
+
+  // ── BOTTOM NAV ──
+  const nav=e('div',{style:{position:'relative',zIndex:100,background:`${C.bg}f5`,backdropFilter:'blur(12px)',borderTop:`1px solid ${C.bdr}`,display:'flex',flexShrink:0,paddingBottom:'env(safe-area-inset-bottom)'}});
+  screens.forEach((s,i)=>{
+    const on=state.screen===s;
+    const btn=e('div',{style:{flex:1,padding:'10px 4px 12px',display:'flex',flexDirection:'column',alignItems:'center',gap:4,cursor:'pointer',position:'relative'},onClick:()=>setState({screen:s})});
+    if(on)btn.appendChild(e('div',{style:{position:'absolute',top:0,left:'28%',right:'28%',height:2,background:screenCols[i],borderRadius:'0 0 2px 2px',boxShadow:`0 2px 8px ${screenCols[i]}`}}));
+    btn.appendChild(e('span',{style:{fontSize:14,filter:on?`drop-shadow(0 0 5px ${screenCols[i]})`:'none',color:on?screenCols[i]:C.textD}},t.navIcons[i]));
+    btn.appendChild(e('span',{style:{fontFamily:F.mono,fontSize:8,letterSpacing:'0.06em',color:on?screenCols[i]:C.textD,whiteSpace:'nowrap'}},t.nav[i]));
+    nav.appendChild(btn);
+  });
+  wrap.appendChild(nav);
+  return wrap;
+}
+
+// ── DASHBOARD ──
+function renderDash(t){
+  const d=t.dash;
+  const h=String(state.time.getHours()).padStart(2,'0'),m=String(state.time.getMinutes()).padStart(2,'0'),s=String(state.time.getSeconds()).padStart(2,'0');
+  const dateStr=state.time.toLocaleDateString(state.lang==='en'?'en-GB':state.lang==='es'?'es-ES':'fr-FR',{weekday:'long',day:'numeric',month:'long'});
+  const wrap=e('div',{style:{padding:'0 0 2rem',display:'flex',flexDirection:'column',gap:18}});
+
+  const clock=e('div',{style:{textAlign:'center',padding:'1.2rem 1.5rem 0'}});
+  const timeEl=e('div',{style:{fontFamily:F.mono,fontSize:34,fontWeight:500,color:C.text,letterSpacing:'0.04em',lineHeight:1},html:`${h}<span style="color:#c8952a;animation:blink 1s infinite;display:inline-block"> : </span>${m}<span style="font-size:18px;color:rgba(236,232,224,.27)">.${s}</span>`});
+  clock.append(timeEl,e('div',{style:{fontFamily:F.ui,fontSize:10,color:C.textD,letterSpacing:'0.12em',textTransform:'uppercase',marginTop:5}},dateStr),e('div',{style:{fontFamily:F.serif,fontSize:22,fontStyle:'italic',color:C.text,marginTop:12,fontWeight:300}},d.greeting));
+  wrap.appendChild(clock);
+
+  // Orb
+  const orbWrap=e('div',{style:{position:'relative',width:150,height:150,margin:'0 auto'}});
+  [[150,.15,'pC 4s ease-in-out infinite'],[116,.26,'pB 3.2s ease-in-out infinite'],[88,.42,'pA 2.5s ease-in-out infinite']].forEach(([s2,op,anim])=>{
+    orbWrap.appendChild(e('div',{style:{position:'absolute',top:'50%',left:'50%',width:s2,height:s2,marginTop:-s2/2,marginLeft:-s2/2,borderRadius:'50%',border:`1px solid rgba(200,149,42,${op})`,animation:anim}}));
+  });
+  const core=e('div',{style:{position:'absolute',top:'50%',left:'50%',transform:'translate(-50%,-50%)',width:56,height:56,borderRadius:'50%',background:`radial-gradient(circle at 35% 35%, #e8b84b, #c8952a)`,boxShadow:`0 0 25px rgba(200,149,42,.35)`,animation:'breathe 4s ease-in-out infinite',display:'flex',alignItems:'center',justifyContent:'center',fontSize:22}});
+  core.textContent='◈';
+  orbWrap.appendChild(core);
+  wrap.appendChild(orbWrap);
+
+  // Rings
+  const rings=e('div',{style:{display:'flex',justifyContent:'space-around',padding:'0 1rem'}});
+  d.metrics.forEach((ml,i)=>{
+    const size=64,r2=size/2-5,circ=2*Math.PI*r2,dash=circ*(d.vals[i]/100);
+    const rw=e('div',{style:{display:'flex',flexDirection:'column',alignItems:'center',gap:4}});
+    const ns='http://www.w3.org/2000/svg';
+    const svg=document.createElementNS(ns,'svg');svg.setAttribute('width',size);svg.setAttribute('height',size);svg.setAttribute('viewBox',`0 0 ${size} ${size}`);
+    const bg=document.createElementNS(ns,'circle');bg.setAttribute('cx',size/2);bg.setAttribute('cy',size/2);bg.setAttribute('r',r2);bg.setAttribute('fill','none');bg.setAttribute('stroke',C.bdr);bg.setAttribute('stroke-width',4);
+    const fg=document.createElementNS(ns,'circle');fg.setAttribute('cx',size/2);fg.setAttribute('cy',size/2);fg.setAttribute('r',r2);fg.setAttribute('fill','none');fg.setAttribute('stroke',d.cols[i]);fg.setAttribute('stroke-width',4);fg.setAttribute('stroke-dasharray',`${dash} ${circ}`);fg.setAttribute('stroke-linecap','round');fg.setAttribute('transform',`rotate(-90 ${size/2} ${size/2})`);fg.style.filter=`drop-shadow(0 0 4px ${d.cols[i]}88)`;
+    const txt=document.createElementNS(ns,'text');txt.setAttribute('x',size/2);txt.setAttribute('y',size/2+4);txt.setAttribute('text-anchor','middle');txt.setAttribute('fill',C.text);txt.setAttribute('font-size',11);txt.setAttribute('font-family',F.mono);txt.textContent=d.vals[i];
+    svg.append(bg,fg,txt);
+    rw.append(svg,e('div',{style:{fontSize:9,color:C.textD,fontFamily:F.mono,letterSpacing:'0.08em'}},ml));
+    rings.appendChild(rw);
+  });
+  wrap.appendChild(rings);
+
+  // Insight
+  const ins=e('div',{style:{margin:'0 1.2rem',background:C.surf,border:`1px solid ${C.bdr}`,borderLeft:`3px solid #c8952a`,padding:'1rem',borderRadius:2}});
+  ins.appendChild(e('div',{style:{fontFamily:F.mono,fontSize:9,color:C.gold,letterSpacing:'0.18em',textTransform:'uppercase',marginBottom:7}},`${d.insightTitle} · IA`));
+  ins.appendChild(e('div',{style:{fontFamily:F.serif,fontSize:13,color:C.text,lineHeight:1.7,fontStyle:'italic'}},`"${d.insight}"`));
+  const tags=e('div',{style:{display:'flex',gap:5,marginTop:9,flexWrap:'wrap'}});
+  d.insightData.forEach(x=>tags.appendChild(e('span',{style:{background:C.goldD,color:C.gold,fontFamily:F.mono,fontSize:9,padding:'2px 7px',borderRadius:2}},x)));
+  ins.appendChild(tags);
+  wrap.appendChild(ins);
+
+  // Agenda
+  const ag=e('div',{style:{padding:'0 1.2rem'}});
+  ag.appendChild(e('div',{style:{fontFamily:F.mono,fontSize:9,color:C.textD,letterSpacing:'0.18em',textTransform:'uppercase',marginBottom:9}},d.agenda));
+  d.events.forEach((ev,i)=>{
+    const row=e('div',{style:{display:'flex',gap:12,alignItems:'center',padding:'8px 0',borderBottom:`1px solid ${C.bdr}`,animation:'fadeUp .4s ease forwards',animationDelay:`${i*0.07}s`,opacity:0}});
+    row.append(e('div',{style:{fontFamily:F.mono,fontSize:10,color:C.textD,minWidth:42}},ev.time),e('div',{style:{flex:1,fontFamily:F.ui,fontSize:12,color:ev.type==='perso'?C.gold:C.text,fontWeight:ev.type==='perso'?700:400}},ev.title),e('div',{style:{width:5,height:5,borderRadius:'50%',background:ev.type==='perso'?C.gold:C.blue}}));
+    ag.appendChild(row);
+  });
+  wrap.appendChild(ag);
+  return wrap;
+}
+
+// ── CHAT ──
+function renderChat(t){
+  const tc=t.chat;
+  const wrap=e('div',{style:{display:'flex',flexDirection:'column',height:'100%',minHeight:0}});
+  const msgArea=e('div',{style:{flex:1,overflowY:'auto',padding:'1rem 1.2rem',display:'flex',flexDirection:'column',gap:14}});
+  if(state.msgs.length<=1){
+    const sugg=e('div',{style:{display:'flex',flexDirection:'column',gap:7,marginBottom:8}});
+    tc.suggestions.forEach(s=>{
+      const btn=e('button',{style:{background:C.surf,border:`1px solid ${C.bdr}`,color:C.textM,fontFamily:F.ui,fontSize:12,padding:'9px 13px',borderRadius:2,textAlign:'left',cursor:'pointer',transition:'all .2s'},onClick:()=>sendChat(s)},s);
+      btn.addEventListener('mouseenter',()=>{btn.style.borderColor=C.gold;btn.style.color=C.text;});
+      btn.addEventListener('mouseleave',()=>{btn.style.borderColor=C.bdr;btn.style.color=C.textM;});
+      sugg.appendChild(btn);
+    });
+    msgArea.appendChild(sugg);
+  }
+  state.msgs.forEach((msg,i)=>{
+    const isAI=msg.role==='assistant';
+    const outer=e('div',{style:{display:'flex',flexDirection:'column',alignItems:isAI?'flex-start':'flex-end',gap:6,animation:'fadeUp .35s ease forwards',opacity:0,animationDelay:`${i===state.msgs.length-1?.05:0}s`}});
+    if(isAI){const av=e('div',{style:{width:20,height:20,borderRadius:'50%',background:'linear-gradient(135deg,#c8952a,#e8b84b)',display:'flex',alignItems:'center',justifyContent:'center',fontSize:10}});av.textContent='◈';outer.appendChild(av);}
+    outer.appendChild(e('div',{style:{maxWidth:'84%',padding:'11px 15px',borderRadius:isAI?'2px 12px 12px 12px':'12px 2px 12px 12px',background:isAI?C.surf:'rgba(200,149,42,.12)',border:`1px solid ${isAI?C.bdr:'rgba(200,149,42,.25)'}`,fontFamily:F.ui,fontSize:12,lineHeight:1.8,color:C.textM},html:md(msg.content)}));
+    const dm=msg.content&&msg.content.match(/📊\s*(?:Données utilisées|Data used|Datos utilizados)\s*:([^\n<]+)/i);
+    if(dm)outer.appendChild(e('div',{style:{maxWidth:'84%',padding:'5px 10px',background:C.goldD,border:'1px solid rgba(200,149,42,.15)',borderRadius:2,fontFamily:F.mono,fontSize:9,color:C.gold,letterSpacing:'0.08em'}},`${tc.dataLabel}${dm[1].trim()}`));
+    msgArea.appendChild(outer);
+  });
+  if(state.chatLoading){
+    const load=e('div',{style:{display:'flex',gap:10,alignItems:'center'}});
+    const av=e('div',{style:{width:20,height:20,borderRadius:'50%',background:'linear-gradient(135deg,#c8952a,#e8b84b)',display:'flex',alignItems:'center',justifyContent:'center',fontSize:10}});av.textContent='◈';
+    const bubble=e('div',{style:{background:C.surf,border:`1px solid ${C.bdr}`,padding:'11px 15px',borderRadius:'2px 12px 12px 12px',display:'flex',gap:8,alignItems:'center'}});
+    bubble.append(Spinner(),e('span',{style:{fontFamily:F.mono,fontSize:10,color:C.textD}},tc.thinking));
+    load.append(av,bubble);msgArea.appendChild(load);
+  }
+  const endMark=e('div',{style:{height:1,flexShrink:0}});msgArea.appendChild(endMark);
+  setTimeout(()=>endMark.scrollIntoView({behavior:'smooth'}),60);
+  const bar=e('div',{style:{padding:'.9rem 1.2rem',background:C.surf,borderTop:`1px solid ${C.bdr}`,display:'flex',gap:8,alignItems:'flex-end',flexShrink:0}});
+  const ta=e('textarea',{style:{flex:1,background:'transparent',border:`1px solid ${C.bdr}`,borderRadius:2,padding:'9px 12px',color:C.text,fontFamily:F.ui,fontSize:12,lineHeight:1.6,maxHeight:90,overflowY:'auto'},placeholder:tc.ph,rows:1});
+  ta.value=state.chatInput;
+  ta.addEventListener('input',ev=>{state.chatInput=ev.target.value;ev.target.style.height='auto';ev.target.style.height=Math.min(ev.target.scrollHeight,90)+'px';});
+  ta.addEventListener('keydown',ev=>{if(ev.key==='Enter'&&!ev.shiftKey){ev.preventDefault();sendChat();}});
+  ta.addEventListener('focus',()=>ta.style.borderColor=C.gold);ta.addEventListener('blur',()=>ta.style.borderColor=C.bdr);
+  const sendB=e('button',{style:{padding:'9px 14px',background:state.chatInput.trim()&&!state.chatLoading?C.gold:'rgba(200,149,42,.2)',color:state.chatInput.trim()&&!state.chatLoading?'#0a0a0e':C.textD,borderRadius:2,fontFamily:F.ui,fontWeight:700,fontSize:12,flexShrink:0,transition:'all .2s',border:'none'},onClick:sendChat},tc.send);
+  bar.append(ta,sendB);wrap.append(msgArea,bar);return wrap;
+}
+
+async function sendChat(txt){
+  const text=(txt||state.chatInput).trim();if(!text||state.chatLoading)return;
+  const hist=[...state.chatHist,{role:'user',content:text}];
+  setState({msgs:[...state.msgs,{role:'user',content:text}],chatInput:'',chatLoading:true,chatHist:hist});
+  try{const reply=await callAPI(hist,chatSys(state.lang));const h2=[...hist,{role:'assistant',content:reply}];setState({msgs:[...state.msgs,{role:'user',content:text},{role:'assistant',content:reply}],chatLoading:false,chatHist:h2});}
+  catch(err){setState({msgs:[...state.msgs,{role:'user',content:text},{role:'assistant',content:'Erreur de connexion. Vérifiez votre clé API.'}],chatLoading:false});}
+}
+
+// ── DOUBLE ──
+function renderDouble(t){
+  const td=t.dbl;
+  const wrap=e('div',{style:{padding:'1rem 1.2rem',display:'flex',flexDirection:'column',gap:14}});
+  wrap.appendChild(e('div',{style:{background:'rgba(138,92,246,.12)',border:'1px solid rgba(138,92,246,.25)',borderRadius:2,padding:'7px 12px',fontFamily:F.mono,fontSize:9,color:'#8a5cf6',letterSpacing:'0.13em',textAlign:'center'}},td.badge));
+  const mirror=e('div',{style:{display:'flex',gap:10,alignItems:'center',justifyContent:'center'}});
+  const real=e('div',{style:{flex:1,textAlign:'center',padding:'14px 10px',background:C.surf,border:`1px solid ${C.bdr}`,borderRadius:4}},e('div',{style:{fontSize:28,marginBottom:5}},'👤'),e('div',{style:{fontFamily:F.mono,fontSize:8,color:C.textD,letterSpacing:'0.12em'}},'YOANN · RÉEL'));
+  const twin=e('div',{style:{flex:1,textAlign:'center',padding:'14px 10px',background:C.surf,border:'1px solid rgba(200,149,42,.3)',borderRadius:4,boxShadow:`0 0 20px rgba(200,149,42,.15)`}},e('div',{style:{fontSize:28,marginBottom:5,filter:'drop-shadow(0 0 8px #c8952a)'}},'◈'),e('div',{style:{fontFamily:F.mono,fontSize:8,color:C.gold,letterSpacing:'0.12em'}},'DOUBLE · IA'));
+  const sep=e('div',{style:{color:C.gold,fontSize:16,textAlign:'center'}},'⟳');
+  mirror.append(real,sep,twin);wrap.appendChild(mirror);
+  wrap.appendChild(e('div',{style:{fontFamily:F.serif,fontSize:13,fontStyle:'italic',color:C.textM,lineHeight:1.7,textAlign:'center'}},td.sub));
+  const ta=e('textarea',{style:{background:C.surf,border:`1px solid ${C.bdr}`,borderRadius:2,padding:'12px',color:C.text,fontFamily:F.ui,fontSize:12,lineHeight:1.7,width:'100%',minHeight:100},placeholder:td.ph,rows:4});
+  ta.value=state.dblInput;
+  ta.addEventListener('input',ev=>{state.dblInput=ev.target.value;});
+  ta.addEventListener('focus',()=>ta.style.borderColor=C.gold);ta.addEventListener('blur',()=>ta.style.borderColor=C.bdr);
+  wrap.appendChild(ta);
+  const btn=e('button',{style:{width:'100%',padding:'13px',background:state.dblInput.trim()&&!state.dblLoading?C.gold:'rgba(200,149,42,.2)',color:state.dblInput.trim()&&!state.dblLoading?'#0a0a0e':C.textD,border:'none',borderRadius:2,fontFamily:F.ui,fontWeight:700,fontSize:13,display:'flex',alignItems:'center',justifyContent:'center',gap:10},onClick:runDouble});
+  if(state.dblLoading){btn.append(Spinner());btn.appendChild(document.createTextNode(' '+td.thinking));}else btn.textContent=td.btn;
+  wrap.appendChild(btn);
+  if(state.dblResult){
+    const res=e('div',{style:{background:C.surf,border:'1px solid rgba(200,149,42,.35)',borderRadius:4,padding:'1.2rem',boxShadow:`0 0 30px rgba(200,149,42,.15)`,animation:'fadeUp .5s ease'}});
+    res.appendChild(e('div',{style:{fontFamily:F.mono,fontSize:9,color:C.gold,letterSpacing:'0.18em',textTransform:'uppercase',marginBottom:10}},td.resTitle));
+    res.appendChild(e('div',{style:{fontFamily:F.ui,fontSize:12,lineHeight:1.9,color:C.textM},html:md(state.dblResult)}));
+    wrap.appendChild(res);
+  }
+  return wrap;
+}
+async function runDouble(){
+  if(!state.dblInput.trim()||state.dblLoading)return;
+  setState({dblLoading:true,dblResult:null});
+  try{const r=await callAPI([{role:'user',content:state.dblInput}],dblSys(state.lang));setState({dblLoading:false,dblResult:r});}
+  catch{setState({dblLoading:false,dblResult:'Erreur de connexion.'});}
+}
+
+// ── MÉMOIRE ──
+function renderMem(t){
+  const tm=t.mem,tabKeys=['profil','habitudes','valeurs','objectifs'],tabCols=[C.blue,C.green,C.gold,'#8a5cf6'];
+  const data=MEM[state.lang]||MEM.fr;
+  const wrap=e('div',{style:{padding:'1rem 1.2rem',display:'flex',flexDirection:'column',gap:14}});
+  const priv=e('div',{style:{display:'flex',gap:8,alignItems:'center',background:'rgba(56,168,106,.1)',border:'1px solid rgba(56,168,106,.2)',borderRadius:2,padding:'7px 12px'},html:`<span style="color:#38a86a;font-size:12px">🔒</span><span style="font-family:'JetBrains Mono',monospace;font-size:9px;color:#38a86a;letter-spacing:.1em">${tm.privacyNote}</span>`});
+  wrap.append(priv,e('div',{style:{fontFamily:F.serif,fontSize:13,fontStyle:'italic',color:C.textM,lineHeight:1.7}},tm.sub));
+  const tabs=e('div',{style:{display:'flex',gap:5,overflowX:'auto',paddingBottom:3}});
+  tm.tabs.forEach((tab,i)=>{const on=state.memTab===i;const btn=e('button',{style:{padding:'6px 12px',borderRadius:2,fontFamily:F.ui,fontWeight:700,fontSize:10,letterSpacing:'0.07em',flexShrink:0,transition:'all .2s',background:on?`${tabCols[i]}22`:'transparent',border:`1px solid ${on?tabCols[i]+'55':C.bdr}`,color:on?tabCols[i]:C.textD,cursor:'pointer'},onClick:()=>setState({memTab:i})},tab);tabs.appendChild(btn);});
+  wrap.appendChild(tabs);
+  const cards=e('div',{style:{display:'flex',flexDirection:'column',gap:9}});
+  (data[tabKeys[state.memTab]]||[]).forEach((item,i)=>{
+    const card=e('div',{style:{background:C.surf,border:`1px solid ${C.bdr}`,borderRadius:4,padding:'.9rem',display:'flex',gap:11,alignItems:'flex-start',animation:'fadeUp .35s ease forwards',animationDelay:`${i*0.06}s`,opacity:0}});
+    const info=e('div',{style:{flex:1}});
+    info.append(e('div',{style:{fontFamily:F.mono,fontSize:9,color:tabCols[state.memTab],letterSpacing:'0.14em',textTransform:'uppercase',marginBottom:3}},item.k),e('div',{style:{fontFamily:F.ui,fontSize:12,color:C.textM,lineHeight:1.6}},item.v));
+    card.append(e('div',{style:{fontSize:17,flexShrink:0,marginTop:1}},item.icon),info);
+    cards.appendChild(card);
+  });
+  wrap.appendChild(cards);return wrap;
+}
+
+// ── INTÉGRATIONS ──
+function renderInt(t){
+  const ti=t.int,data=INT_DATA[state.lang]||INT_DATA.fr;
+  const wrap=e('div',{style:{padding:'1rem 1.2rem',display:'flex',flexDirection:'column',gap:12}});
+  wrap.appendChild(e('div',{style:{display:'flex',gap:8,background:C.goldD,border:'1px solid rgba(200,149,42,.2)',borderRadius:2,padding:'8px 12px',alignItems:'flex-start'},html:`<span style="font-size:12px">🛡️</span><span style="font-family:'JetBrains Mono',monospace;font-size:9px;color:#c8952a;letter-spacing:.08em;line-height:1.7">${ti.privacy}</span>`}));
+  data.forEach((item,i)=>{
+    const on=state.integrations[item.id];
+    const card=e('div',{style:{background:C.surf,border:`1px solid ${on?item.color+'44':C.bdr}`,borderRadius:4,padding:'.9rem',transition:'all .3s',animation:'fadeUp .35s ease forwards',animationDelay:`${i*0.06}s`,opacity:0,boxShadow:on?`0 0 16px ${item.color}0f`:'none'}});
+    const top=e('div',{style:{display:'flex',alignItems:'center',gap:11}});
+    const icon=e('div',{style:{width:38,height:38,borderRadius:8,background:on?`${item.color}22`:C.surfHi,display:'flex',alignItems:'center',justifyContent:'center',fontSize:17,flexShrink:0}},item.icon);
+    const info=e('div',{style:{flex:1}});
+    info.append(e('div',{style:{fontFamily:F.ui,fontWeight:700,fontSize:12,color:on?C.text:C.textM}},item.name),e('div',{style:{fontFamily:F.mono,fontSize:8,color:C.textD,letterSpacing:'0.07em',marginTop:2}},item.provider));
+    const tog=e('button',{style:{width:42,height:22,borderRadius:11,background:on?item.color:C.surfHi2,border:`1px solid ${on?item.color+'88':C.bdrHi}`,cursor:'pointer',position:'relative',flexShrink:0,transition:'all .3s'},onClick:()=>{if(on)setState({integrations:{...state.integrations,[item.id]:false}});else setState({intConfirm:{id:item.id,color:item.color,data:item.data,name:item.name}});}});
+    const knob=e('div',{style:{position:'absolute',top:3,left:on?22:3,width:14,height:14,borderRadius:'50%',background:on?'white':C.textD,transition:'all .3s'}});
+    tog.appendChild(knob);top.append(icon,info,tog);card.appendChild(top);
+    if(on)card.appendChild(e('div',{style:{marginTop:9,padding:'6px 10px',background:`${item.color}11`,borderRadius:2,fontFamily:F.mono,fontSize:9,color:`${item.color}bb`,letterSpacing:'0.07em'}},`${ti.dataLabel} ${item.data}`));
+    wrap.appendChild(card);
+  });
+  if(state.intConfirm){
+    const{id,color,data,name}=state.intConfirm;
+    const overlay=e('div',{style:{position:'fixed',inset:0,background:'rgba(8,8,12,.9)',display:'flex',alignItems:'center',justifyContent:'center',zIndex:300,padding:'1.5rem'}});
+    const modal=e('div',{class:'fu',style:{background:C.surf,border:`1px solid ${color}55`,borderRadius:8,padding:'1.6rem',maxWidth:320,width:'100%'}});
+    modal.appendChild(e('div',{style:{fontFamily:F.serif,fontSize:17,fontStyle:'italic',marginBottom:10},html:`Accès aux données · <span style="color:${color}">${name}</span>`}));
+    modal.appendChild(e('div',{style:{fontFamily:F.ui,fontSize:12,color:C.textM,lineHeight:1.8,marginBottom:16},html:`<strong style="color:${C.text}">${data}</strong><br><br>Révocable à tout moment. Aucune donnée partagée avec des tiers.`}));
+    const btns=e('div',{style:{display:'flex',gap:8}});
+    btns.append(e('button',{style:{flex:1,padding:'10px',background:'transparent',border:`1px solid ${C.bdr}`,color:C.textM,fontFamily:F.ui,fontWeight:600,fontSize:12,cursor:'pointer',borderRadius:2},onClick:()=>setState({intConfirm:null})},'Annuler'),e('button',{style:{flex:1,padding:'10px',background:color,color:'white',border:'none',fontFamily:F.ui,fontWeight:700,fontSize:12,cursor:'pointer',borderRadius:2},onClick:()=>setState({integrations:{...state.integrations,[id]:true},intConfirm:null})},'Autoriser'));
+    modal.appendChild(btns);overlay.appendChild(modal);wrap.appendChild(overlay);
+  }
+  return wrap;
+}
+
+// ── RENDER ──
+function render(){
+  const root=document.getElementById('root');
+  root.innerHTML='';
+  root.appendChild(state.setup?renderSetup():renderApp());
+}
+render();
+</script>
+</body>
+</html>
